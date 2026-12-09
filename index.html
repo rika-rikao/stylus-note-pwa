@@ -318,6 +318,31 @@
       }
       .colorstudio.on{ display:flex; }
       .colorstudio label{ display:inline-flex; align-items:center; gap:6px; font-weight:700; color:var(--ink2); }
+      /* ---------- オブジェクトのコンテキストメニュー（右クリック／長押し） ---------- */
+      .ctxmenu{
+        position:fixed; z-index:170; display:none; width:min(324px, calc(100vw - 16px));
+        max-height:min(78vh, 640px); max-height:min(78dvh, 640px); overflow-y:auto; overscroll-behavior:contain;
+        background:var(--panel); color:var(--ink); border:1px solid var(--line); border-radius:14px;
+        box-shadow:0 18px 48px rgba(0,0,0,.30); padding:12px 13px calc(12px + env(safe-area-inset-bottom, 0px));
+        font-size:13px;
+      }
+      .ctxmenu.on{ display:block; }
+      .ctx-head{ display:flex; align-items:flex-start; gap:8px; margin-bottom:4px; }
+      .ctx-head .ctx-titles{ flex:1; min-width:0; }
+      .ctx-head strong{ display:block; font-size:14.5px; font-weight:900; line-height:1.35; }
+      .ctx-head .ctx-sub{ display:block; font-size:11.5px; color:var(--ink2); line-height:1.5; margin-top:1px; }
+      .ctx-head .lbtn{ flex:none; min-height:32px; padding:3px 9px; }
+      .ctx-sec{ border-top:1px dashed var(--line); padding-top:9px; margin-top:9px; }
+      .ctx-sec:first-of-type{ border-top:none; padding-top:2px; margin-top:2px; }
+      .ctx-sec .ctx-label{ display:flex; justify-content:space-between; align-items:baseline; font-size:12.5px; font-weight:900; color:var(--ink2); margin-bottom:6px; }
+      .ctx-sec .ctx-label output{ font-family:"IBM Plex Mono",monospace; font-size:12px; color:var(--accent); font-weight:600; }
+      .ctx-sec input[type="range"]{ width:100%; accent-color:var(--accent); min-height:26px; }
+      .ctx-sec select{ width:100%; min-height:36px; }
+      .ctx-sec input[type="color"]{ width:42px; height:34px; min-height:34px; padding:2px; border:1px solid var(--line); border-radius:8px; background:var(--panel); cursor:pointer; }
+      .ctx-swatches{ display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+      .ctx-actions{ display:flex; flex-wrap:wrap; gap:6px; }
+      .ctx-actions .btn{ min-height:36px; padding:6px 11px; font-size:12.5px; }
+      .ctx-hint{ font-size:11.5px; color:var(--ink2); line-height:1.55; margin:6px 0 0; }
       /* ---------- 詳細メニューはモーダル（ボトムシート）表示 ---------- */
       .drawer-backdrop{ position:fixed; inset:0; background:rgba(15,16,20,.38); z-index:120; display:none; }
       .drawer-backdrop.on{ display:block; }
@@ -388,7 +413,7 @@
       .sb-transform .ctl label output{ font-family:"IBM Plex Mono",monospace; font-size:12.5px; color:var(--accent); }
       .sb-transform .ctl input[type="range"]{ width:100%; accent-color:var(--accent); min-height:26px; }
       @media print{
-        .panel,.settings-backdrop,.toolbar,.layerbar,.hud,.selbox,.stylebar,.colorstudio,.kanbun-editor,.fab-layer,.page-toast,.drawer-backdrop{ display:none !important; }
+        .panel,.settings-backdrop,.toolbar,.layerbar,.hud,.selbox,.stylebar,.colorstudio,.kanbun-editor,.fab-layer,.page-toast,.drawer-backdrop,.ctxmenu{ display:none !important; }
         .app{ display:block; padding:0; }
         .paper-wrap{ box-shadow:none; border:none; min-height:90vh; }
       }
@@ -608,7 +633,7 @@
               <input type="range" id="selWidth" min="4" max="44" step="1" value="15" />
               <span class="mono" id="selWidthVal">15px</span>
             </label>
-            <span class="sb-hint">選んだ線・図形・文字の色と、線・図形の太さをまとめて変えます。</span>
+            <span class="sb-hint">選んだ線・図形・文字の色と、線・図形の太さをまとめて変えます。キャンバス上のオブジェクトや画像を右クリック（タッチでは長押し）しても、その場でスタイル変更メニューが開きます。</span>
             <div class="sb-transform" id="sbTransform">
               <div class="stat"><span>選択中</span><b id="selInfo">なし</b></div>
               <p class="sb-hint">キャンバス上のハンドルでも変形できます：角＝拡大縮小（アス比維持）、辺＝アス比を保たない変形、上の丸＝回転、上の辺を横にドラッグ＝斜め潰し。下のスライダーでも同じ変形ができます。</p>
@@ -716,6 +741,17 @@
               <button class="btn primary" id="kbOk">配置する</button>
             </div>
           </div>
+        </div>
+
+        <div class="ctxmenu" id="ctxMenu" role="menu" aria-label="オブジェクトのスタイル変更メニュー">
+          <div class="ctx-head">
+            <div class="ctx-titles">
+              <strong id="ctxTitle">オブジェクト</strong>
+              <span class="ctx-sub" id="ctxSub"></span>
+            </div>
+            <button class="lbtn" id="ctxClose" aria-label="メニューを閉じる">✕ 閉じる</button>
+          </div>
+          <div id="ctxBody"></div>
         </div>
 
         <div class="hud" aria-label="入力モニタ">
@@ -1448,6 +1484,7 @@ function drawImageObj(c, o){
   if (!im || !im.complete || !im.naturalWidth) return;
   const cr = imgCropRect(o);
   c.save();
+  if (typeof o.opacity === "number") c.globalAlpha = Math.max(0, Math.min(1, o.opacity));
   const cx = o.x + o.w / 2, cy = o.y + o.h / 2;
   c.translate(cx, cy);
   if (o.rot) c.rotate(o.rot * Math.PI / 180);
@@ -2122,6 +2159,7 @@ document.getElementById("selFront").addEventListener("click", () => {
 
 /* ハンドルドラッグ（拡大縮小・回転・斜め潰し・移動） */
 selBox.addEventListener("pointerdown", (e) => {
+  if (e.button === 2){ e.preventDefault(); return; }
   if (!selection.length) return;
   const hdl = e.target.dataset ? e.target.dataset.hdl : null;
   const r = pad.getBoundingClientRect();
@@ -2317,6 +2355,8 @@ function _maybeStartTwoScroll(e, now){
   return false;
 }
 pad.addEventListener("pointerdown", (e) => {
+  /* 右ボタンは描画せず、contextmenu（スタイル変更メニュー）専用にする */
+  if (e.button === 2){ e.preventDefault(); return; }
   const now = performance.now();
   /* ペンボタン等のキーイベントがこのページに届くよう、タップのたびにフォーカスを当てる */
   try { pad.focus({ preventScroll: true }); } catch (err) { try { pad.focus(); } catch (err2) {} }
@@ -3153,7 +3193,8 @@ document.getElementById("exportSvg").addEventListener("click", () => {
         /* トリミングは入れ子 svg の viewBox で再現し、回転は transform で付ける */
         const cr = imgCropRect(o);
         const rotAttr = o.rot ? ' transform="rotate(' + (+o.rot).toFixed(1) + " " + (o.x + o.w / 2).toFixed(1) + " " + (o.y + o.h / 2).toFixed(1) + ')"' : "";
-        out += '<svg x="' + o.x.toFixed(1) + '" y="' + o.y.toFixed(1) + '" width="' + o.w.toFixed(1) + '" height="' + o.h.toFixed(1) + '" viewBox="' + cr.x.toFixed(1) + " " + cr.y.toFixed(1) + " " + cr.w.toFixed(1) + " " + cr.h.toFixed(1) + '"' + rotAttr + '><image href="' + o.src + '" x="0" y="0" width="' + o.iw + '" height="' + o.ih + '"/></svg>\n';
+        const opAttr = (typeof o.opacity === "number" && o.opacity < 1) ? ' opacity="' + (+o.opacity).toFixed(2) + '"' : "";
+        out += '<svg x="' + o.x.toFixed(1) + '" y="' + o.y.toFixed(1) + '" width="' + o.w.toFixed(1) + '" height="' + o.h.toFixed(1) + '" viewBox="' + cr.x.toFixed(1) + " " + cr.y.toFixed(1) + " " + cr.w.toFixed(1) + " " + cr.h.toFixed(1) + '"' + rotAttr + opAttr + '><image href="' + o.src + '" x="0" y="0" width="' + o.iw + '" height="' + o.ih + '"/></svg>\n';
       } else if (o.kind === "text"){
         const fam = (FONT_MAP[o.font || "gothic"] || "sans-serif").replace(/'/g, "");
         const vm = (o.vertical || o.kanbun) ? ' style="writing-mode:vertical-rl"' : "";
@@ -3724,6 +3765,297 @@ document.getElementById("imgToBg").addEventListener("click", () => {
   pushHistory(); renderLayerUI(); renderPageUI(); redrawAll();
   showPageToast("画像をページ背景に移しました（固定表示になります）");
 });
+
+/* ============================================================
+   コンテキストメニュー（オブジェクト／画像を右クリック→その場でスタイル変更）
+   右クリック（タッチでは長押しで届く contextmenu）で最前面のオブジェクトを
+   ヒットテストして選び直し、種類に応じたスタイル項目をポップアップ表示する。
+   変更は既存の選択スタイル基盤（applySelStyle／履歴）を通すので、
+   複数選択中にその1つを右クリックした場合は選択全体にまとめて適用される。
+============================================================ */
+const ctxMenu = document.getElementById("ctxMenu");
+const ctxBody = document.getElementById("ctxBody");
+const ctxTitle = document.getElementById("ctxTitle");
+const ctxSub = document.getElementById("ctxSub");
+let ctxTargetId = null;
+function hitObjectAt(p){
+  for (let li = layers.length - 1; li >= 0; li--){
+    const l = layers[li];
+    if (!l.visible) continue;
+    for (let i = l.objects.length - 1; i >= 0; i--){
+      const bb = objBBox(l.objects[i]);
+      if (p.x >= bb.x - 4 && p.x <= bb.x + bb.w + 4 && p.y >= bb.y - 4 && p.y <= bb.y + bb.h + 4) return { layer: l, obj: l.objects[i] };
+    }
+  }
+  return null;
+}
+function closeCtxMenu(){
+  ctxTargetId = null;
+  if (ctxMenu) ctxMenu.classList.remove("on");
+}
+function ctxKindLabel(o){
+  if (o.kind === "stroke") return o.tool === "eraser" ? "消しゴムの線" : "線（ペンのストローク）";
+  if (o.kind === "shape"){
+    const names = { rect: "四角", circle: "円・楕円", triangle: "三角", line: "直線", arrow: "矢印" };
+    return "図形（" + (names[o.shape] || o.shape) + "）";
+  }
+  if (o.kind === "text") return o.kanbun ? "テキスト（漢文）" : "テキスト";
+  if (o.kind === "image") return "画像（教材）";
+  return "オブジェクト";
+}
+function ctxSection(labelText){
+  const sec = document.createElement("div");
+  sec.className = "ctx-sec";
+  if (labelText){
+    const lab = document.createElement("div");
+    lab.className = "ctx-label";
+    const s = document.createElement("span"); s.textContent = labelText;
+    const out = document.createElement("output");
+    lab.appendChild(s); lab.appendChild(out);
+    sec.appendChild(lab);
+    sec._out = out;
+  }
+  ctxBody.appendChild(sec);
+  return sec;
+}
+function ctxRange(labelText, min, max, step, value, fmt, onLive, onCommit){
+  const sec = ctxSection(labelText);
+  if (sec._out) sec._out.textContent = fmt(value);
+  const inp = document.createElement("input");
+  inp.type = "range"; inp.min = min; inp.max = max; inp.step = step; inp.value = value;
+  inp.setAttribute("aria-label", labelText);
+  inp.addEventListener("input", () => { if (sec._out) sec._out.textContent = fmt(+inp.value); onLive(+inp.value); });
+  inp.addEventListener("change", () => { if (onCommit) onCommit(+inp.value); else if (selection.length) pushHistory(); });
+  sec.appendChild(inp);
+  return inp;
+}
+function ctxSwatches(current, colors, onPick){
+  const row = document.createElement("div");
+  row.className = "ctx-swatches";
+  colors.forEach(c => {
+    const b = document.createElement("button");
+    b.className = "fsw"; b.style.background = c; b.title = c;
+    b.setAttribute("aria-pressed", String(c === current));
+    b.addEventListener("click", () => { onPick(c, true); refreshCtxMenu(); });
+    row.appendChild(b);
+  });
+  const inp = document.createElement("input");
+  inp.type = "color";
+  inp.value = /^#[0-9a-f]{6}$/i.test(current || "") ? current : "#23272f";
+  inp.setAttribute("aria-label", "カスタムカラー");
+  inp.addEventListener("input", () => onPick(inp.value, false));
+  inp.addEventListener("change", () => { if (selection.length) pushHistory(); refreshCtxMenu(); });
+  row.appendChild(inp);
+  return row;
+}
+function refreshCtxMenu(){
+  if (!ctxTargetId || !ctxMenu.classList.contains("on")) return;
+  const f = findObj(ctxTargetId);
+  if (!f){ closeCtxMenu(); return; }
+  buildCtxMenu(f.obj, f.layer);
+}
+function buildCtxMenu(o, layer){
+  ctxTitle.textContent = ctxKindLabel(o);
+  ctxSub.textContent = (layer ? layer.name : "") + (selection.length > 1 ? " ・ 選択中の " + selection.length + " 件にまとめて適用されます" : " ・ このオブジェクトに適用されます");
+  ctxBody.innerHTML = "";
+  const isEraserStroke = o.kind === "stroke" && o.tool === "eraser";
+  /* 色（画像と消しゴム線には色の概念がないので出さない） */
+  if (o.kind !== "image" && !isEraserStroke){
+    const sec = ctxSection(o.kind === "shape" ? "枠・線の色" : "色");
+    sec.appendChild(ctxSwatches(o.color, COLORS, (c, commit) => {
+      applySelStyle(x => { if (x.kind !== "image") x.color = c; }, commit);
+    }));
+  }
+  /* 線・図形の太さ */
+  if (o.kind === "stroke" || o.kind === "shape"){
+    ctxRange("太さ", 4, 44, 1, o.baseWidth || 15, v => v + "px", v => {
+      applySelStyle(x => { if (x.kind === "stroke" || x.kind === "shape") x.baseWidth = v; }, false);
+      const sw = document.getElementById("selWidth");
+      if (sw){ sw.value = v; document.getElementById("selWidthVal").textContent = v + "px"; }
+    });
+  }
+  /* ストローク固有：ペン種と不透明度 */
+  if (o.kind === "stroke" && !isEraserStroke){
+    const sec = ctxSection("ペンの種類");
+    const sel = document.createElement("select");
+    sel.setAttribute("aria-label", "ペンの種類");
+    [["pen", "ボールペン"], ["fountain", "万年筆"], ["brush", "筆ペン"], ["marker", "マーカー"], ["highlighter", "蛍光ペン"], ["pencil", "鉛筆"]].forEach(([v, t]) => {
+      const op = document.createElement("option"); op.value = v; op.textContent = t; sel.appendChild(op);
+    });
+    sel.value = o.penType || "pen";
+    sel.addEventListener("change", () => applySelStyle(x => { if (x.kind === "stroke") x.penType = sel.value; }, true));
+    sec.appendChild(sel);
+    ctxRange("インクの不透明度", 10, 100, 5, Math.round(((typeof o.alpha === "number") ? o.alpha : 1) * 100), v => v + "%", v => {
+      applySelStyle(x => { if (x.kind === "stroke") x.alpha = v / 100; }, false);
+    });
+  }
+  /* 図形固有：塗りとそれぞれの不透明度 */
+  if (o.kind === "shape"){
+    const secF = ctxSection("塗りつぶし");
+    const row = document.createElement("div");
+    row.className = "ctx-actions";
+    const fb = document.createElement("button");
+    fb.className = "tbtn"; fb.textContent = o.fill ? "塗り：オン" : "塗り：オフ";
+    fb.setAttribute("aria-pressed", String(!!o.fill));
+    fb.addEventListener("click", () => {
+      applySelStyle(x => { if (x.kind === "shape") x.fill = x.fill ? null : fillColor; }, true);
+      refreshCtxMenu();
+    });
+    row.appendChild(fb);
+    secF.appendChild(row);
+    const secFC = ctxSection("塗りの色");
+    secFC.appendChild(ctxSwatches(o.fill || fillColor, COLORS.concat(["#f2c94c", "#ffffff"]), (c, commit) => {
+      applySelStyle(x => { if (x.kind === "shape") x.fill = c; }, commit);
+    }));
+    ctxRange("枠の不透明度", 5, 100, 5, Math.round(((typeof o.strokeAlpha === "number") ? o.strokeAlpha : 1) * 100), v => v + "%", v => {
+      applySelStyle(x => { if (x.kind === "shape") x.strokeAlpha = v / 100; }, false);
+    });
+    ctxRange("塗りの不透明度", 5, 100, 5, Math.round(((typeof o.fillAlpha === "number") ? o.fillAlpha : 0.55) * 100), v => v + "%", v => {
+      applySelStyle(x => { if (x.kind === "shape") x.fillAlpha = v / 100; }, false);
+    });
+  }
+  /* テキスト固有：サイズ・フォント・装飾・傍点 */
+  if (o.kind === "text"){
+    ctxRange("文字サイズ", 12, 64, 1, o.size || 22, v => v + "px", v => {
+      applySelStyle(x => { if (x.kind === "text") x.size = v; }, false);
+    });
+    const sec = ctxSection("フォント");
+    const sel = document.createElement("select");
+    sel.setAttribute("aria-label", "フォント");
+    [["gothic", "ゴシック"], ["mincho", "明朝"], ["textbook", "教科書体"], ["maru", "丸ゴシック"], ["mono", "等幅"]].forEach(([v, t]) => {
+      const op = document.createElement("option"); op.value = v; op.textContent = t; sel.appendChild(op);
+    });
+    sel.value = o.font || "gothic";
+    sel.addEventListener("change", () => { applySelStyle(x => { if (x.kind === "text") x.font = sel.value; }, true); });
+    sec.appendChild(sel);
+    const secD = ctxSection("装飾");
+    const selD = document.createElement("select");
+    selD.setAttribute("aria-label", "文字の装飾");
+    [["none", "装飾なし"], ["underline", "下線"], ["dashed", "破線"], ["wavy", "波線"]].forEach(([v, t]) => {
+      const op = document.createElement("option"); op.value = v; op.textContent = t; selD.appendChild(op);
+    });
+    selD.value = o.deco || "none";
+    selD.addEventListener("change", () => { applySelStyle(x => { if (x.kind === "text") x.deco = selD.value; }, true); });
+    secD.appendChild(selD);
+    const secB = ctxSection("傍点");
+    const bb = document.createElement("button");
+    bb.className = "tbtn"; bb.textContent = o.bouten ? "傍点：オン" : "傍点：オフ";
+    bb.setAttribute("aria-pressed", String(!!o.bouten));
+    bb.addEventListener("click", () => { applySelStyle(x => { if (x.kind === "text") x.bouten = !x.bouten; }, true); refreshCtxMenu(); });
+    secB.appendChild(bb);
+  }
+  /* 画像固有：不透明度・回転・トリミング／背景への導線 */
+  if (o.kind === "image"){
+    const info = document.createElement("p");
+    info.className = "ctx-hint";
+    info.textContent = "原画 " + o.iw + "×" + o.ih + "px ・ 表示 " + Math.round(o.w) + "×" + Math.round(o.h) + "px";
+    ctxBody.appendChild(info);
+    ctxRange("不透明度", 10, 100, 5, Math.round(((typeof o.opacity === "number") ? o.opacity : 1) * 100), v => v + "%", v => {
+      applySelStyle(x => { if (x.kind === "image") x.opacity = v / 100; }, false);
+    });
+    ctxRange("回転", -180, 180, 1, Math.round(o.rot || 0), v => v + "°", v => {
+      applySelStyle(x => { if (x.kind === "image") x.rot = v; }, false);
+      updateImagePanel();
+    });
+    const sec = ctxSection("トリミング・配置");
+    const row = document.createElement("div");
+    row.className = "ctx-actions";
+    const crBtn = document.createElement("button");
+    crBtn.className = "btn"; crBtn.textContent = "トリミングをリセット";
+    crBtn.addEventListener("click", () => { document.getElementById("imgCropReset").click(); refreshCtxMenu(); });
+    const bgBtn = document.createElement("button");
+    bgBtn.className = "btn"; bgBtn.textContent = "ページ背景に移す";
+    bgBtn.addEventListener("click", () => { closeCtxMenu(); document.getElementById("imgToBg").click(); });
+    row.appendChild(crBtn); row.appendChild(bgBtn);
+    sec.appendChild(row);
+    const hint = document.createElement("p");
+    hint.className = "ctx-hint";
+    hint.textContent = "トリミングの細かい調整は、下の「詳細設定を開く」からもできます（元画像を残す非破壊方式です）。";
+    sec.appendChild(hint);
+  }
+  /* 共通アクション */
+  const secA = ctxSection("操作");
+  const rowA = document.createElement("div");
+  rowA.className = "ctx-actions";
+  const mkBtn = (label, fn, danger) => {
+    const b = document.createElement("button");
+    b.className = "btn" + (danger ? " danger" : ""); b.textContent = label;
+    b.addEventListener("click", fn);
+    rowA.appendChild(b);
+    return b;
+  };
+  mkBtn("複製", () => { closeCtxMenu(); document.getElementById("selDup").click(); });
+  mkBtn("最前面へ", () => { document.getElementById("selFront").click(); });
+  mkBtn("詳細設定を開く", () => { closeCtxMenu(); drawerFor = "select"; updateStyleBar(); });
+  mkBtn("削除", () => { closeCtxMenu(); document.getElementById("selDel").click(); }, true);
+  secA.appendChild(rowA);
+}
+function buildCtxBgMenu(){
+  ctxTitle.textContent = "ページ背景（教材）";
+  ctxSub.textContent = "ページに固定表示されている背景画像です";
+  ctxBody.innerHTML = "";
+  const sec = ctxSection("操作");
+  const row = document.createElement("div");
+  row.className = "ctx-actions";
+  const toObj = document.createElement("button");
+  toObj.className = "btn"; toObj.textContent = "画像オブジェクトに変換（移動・回転可に）";
+  toObj.addEventListener("click", () => { closeCtxMenu(); document.getElementById("bgToObj").click(); });
+  const clr = document.createElement("button");
+  clr.className = "btn danger"; clr.textContent = "教材を消す";
+  clr.addEventListener("click", () => { closeCtxMenu(); document.getElementById("bgClear").click(); });
+  row.appendChild(toObj); row.appendChild(clr);
+  sec.appendChild(row);
+  const hint = document.createElement("p");
+  hint.className = "ctx-hint";
+  hint.textContent = "オブジェクトに変換すると、選択ツールで移動・拡大縮小・回転やトリミングができるようになります。";
+  sec.appendChild(hint);
+}
+function positionCtxMenu(clientX, clientY){
+  ctxMenu.classList.add("on");
+  const mw = ctxMenu.offsetWidth, mh = ctxMenu.offsetHeight;
+  let left = clientX + 8, top = clientY + 8;
+  if (left + mw > window.innerWidth - 8) left = Math.max(8, window.innerWidth - mw - 8);
+  if (top + mh > window.innerHeight - 8) top = Math.max(8, clientY - mh - 8);
+  if (top < 8) top = 8;
+  ctxMenu.style.left = left + "px";
+  ctxMenu.style.top = top + "px";
+}
+function openCtxMenu(clientX, clientY){
+  const r = pad.getBoundingClientRect();
+  const p = { x: clientX - r.left, y: clientY - r.top };
+  /* 長押しで届いた場合は、描きかけのストロークや選択ドラッグを破棄してから開く */
+  if (cur){ cur = null; redrawAll(); }
+  if (contest){ clearTimeout(contest.timer); contest = null; }
+  if (selDrag){ selDrag = null; selRect.classList.remove("on"); }
+  if (wholeErase) wholeErase = null;
+  const hit = hitObjectAt(p);
+  if (!hit){
+    const pg = (typeof curPage === "function") ? curPage() : null;
+    if (pg && pg.bgImage){ ctxTargetId = null; buildCtxBgMenu(); positionCtxMenu(clientX, clientY); }
+    else closeCtxMenu();
+    return;
+  }
+  ctxTargetId = hit.obj.id;
+  if (!selection.includes(hit.obj.id)){
+    selection = [hit.obj.id]; selSnapshot = null; tfParams = { sx: 1, sy: 1, rot: 0, skew: 0 }; syncTfSliders();
+  }
+  if (tool !== "select") setTool("select");
+  updateSelBox();
+  buildCtxMenu(hit.obj, hit.layer);
+  positionCtxMenu(clientX, clientY);
+}
+function onCtxMenuEvent(e){
+  e.preventDefault();
+  openCtxMenu(e.clientX, e.clientY);
+}
+pad.addEventListener("contextmenu", onCtxMenuEvent);
+selBox.addEventListener("contextmenu", onCtxMenuEvent);
+document.getElementById("ctxClose").addEventListener("click", closeCtxMenu);
+document.addEventListener("pointerdown", (e) => {
+  if (ctxMenu.classList.contains("on") && !ctxMenu.contains(e.target)) closeCtxMenu();
+});
+window.addEventListener("keydown", (e) => { if (e.key === "Escape") closeCtxMenu(); });
+window.addEventListener("resize", closeCtxMenu);
 
 /* ============================================================
    パネル：タブとスライダー

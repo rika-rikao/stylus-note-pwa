@@ -20,7 +20,7 @@
 ## 更新方法
 
 新しい版に差し替えるときは、`index.html` を差し替えて **sw.js の
-`CACHE` のバージョンを上げる**（例: `stylus-note-v2` → `stylus-note-v3`）。
+`CACHE` のバージョンを上げる**（例: `stylus-note-v3` → `stylus-note-v4`）。
 これを忘れると、インストール済みの端末に古い版が残り続けます。
 
 ## 備考

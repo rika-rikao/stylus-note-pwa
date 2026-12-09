@@ -1,6 +1,6 @@
 // スタイラスチューニング・ノート試作 Service Worker
 // アプリを更新したら CACHE のバージョンを上げること（v1 -> v2 ...）
-const CACHE = 'stylus-note-v2';
+const CACHE = 'stylus-note-v3';
 const ASSETS = [
   './',
   './index.html',
