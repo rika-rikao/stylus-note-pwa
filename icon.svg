@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>スタイラスチューニング・ノート試作 アイコン</title>
+  <rect x="0" y="0" width="512" height="512" rx="92" ry="92" fill="#232733"/>
+  <g fill="none" stroke="#e8ecf4" stroke-linecap="round">
+    <line x1="150" y1="372" x2="215" y2="398" stroke-width="15"/>
+    <line x1="215" y1="398" x2="292" y2="402" stroke-width="12"/>
+    <line x1="292" y1="402" x2="372" y2="384" stroke-width="9"/>
+  </g>
+  <circle cx="150" cy="372" r="7.5" fill="#e8ecf4"/>
+  <circle cx="215" cy="398" r="6" fill="#e8ecf4"/>
+  <circle cx="292" cy="402" r="4.5" fill="#e8ecf4"/>
+  <line x1="172" y1="340" x2="348" y2="164" stroke="#ff9f43" stroke-width="56" stroke-linecap="round"/>
+  <circle cx="336" cy="152" r="10" fill="#f3e9d2"/>
+  <polygon points="188,360 152,324 128,386" fill="#f3e9d2"/>
+  <circle cx="128" cy="386" r="6" fill="#171a21"/>
+</svg>

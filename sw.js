@@ -1,10 +1,11 @@
 // スタイラスチューニング・ノート試作 Service Worker
 // アプリを更新したら CACHE のバージョンを上げること（v1 -> v2 ...）
-const CACHE = 'stylus-note-v1';
+const CACHE = 'stylus-note-v2';
 const ASSETS = [
   './',
   './index.html',
   './manifest.webmanifest',
+  './icon.svg',
   './icon-192.png',
   './icon-512.png',
   './icon-maskable-512.png'

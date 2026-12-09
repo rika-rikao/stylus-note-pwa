@@ -353,6 +353,19 @@
       }
       .page-toast.show{ opacity:1; }
       @media (prefers-reduced-motion: reduce){ .page-toast{ transition:none; } }
+      /* ---------- 教材取り込みダイアログ ---------- */
+      .import-backdrop{ position:fixed; inset:0; background:rgba(15,16,20,.45); z-index:145; display:none; }
+      .import-backdrop.on{ display:block; }
+      .import-dialog{
+        position:fixed; z-index:150; left:50%; top:50%; transform:translate(-50%,-50%);
+        width:min(430px, calc(100vw - 24px)); display:none; flex-direction:column; gap:9px;
+        background:var(--panel); color:var(--ink); border:1px solid var(--line); border-radius:16px;
+        box-shadow:0 24px 60px rgba(0,0,0,.32); padding:16px;
+      }
+      .import-dialog.on{ display:flex; }
+      .import-dialog strong{ font-size:15.5px; font-weight:900; }
+      .import-dialog p{ margin:0; font-size:12.5px; color:var(--ink2); line-height:1.6; }
+      .import-dialog .btn{ justify-content:flex-start; text-align:left; min-height:46px; }
       /* ---------- kanbun editor ---------- */
       .kanbun-editor{
         position:absolute; z-index:9; display:none; width:308px; max-width:calc(100% - 16px);
@@ -423,7 +436,7 @@
             <span class="mono" id="baseOpacityTopVal">100%</span>
           </label>
           <button class="tbtn iconbtn" id="autoShapeBtn" aria-pressed="false" title="自動図形：手書きを円・四角・三角・直線に整えます" aria-label="自動図形">🪄</button>
-          <button class="tbtn iconbtn" id="bgImportTop" title="教材を取り込む（画像／PDFを背景に敷きます）" aria-label="教材を取り込む">📥</button>
+          <button class="tbtn iconbtn" id="bgImportTop" title="教材を取り込む（画像／PDF：レイヤー上の画像として配置するか、ページ背景に敷くか選べます）" aria-label="教材を取り込む">📥</button>
           <button class="tbtn iconbtn" id="fsBtn" title="全画面" aria-label="全画面">⛶</button>
           <button class="tbtn iconbtn" id="settingsBtn" aria-pressed="false" title="設定 — チューニング・ボタン・プロファイルなどをモーダルで開きます" aria-label="設定">⚙️</button>
           <span class="key-live" id="liveKey" title="最後に受け取ったキーコード（ペンボタン確認用）">⌨️ key: <b>—</b></span>
@@ -478,6 +491,7 @@
             </label>
             <button class="lbtn" id="bgImport">📥 教材を取り込む（画像/PDF）</button>
             <button class="lbtn" id="bgClear">教材を消す</button>
+            <button class="lbtn" id="bgToObj">背景を画像オブジェクトに</button>
             <input type="file" id="bgFile" accept="image/*,application/pdf,.pdf" hidden />
             <span style="font-size:12px; color:var(--ink2)">サムネイルをタップで移動／長押し・右クリックで選択 → 切り取り・複製・削除</span>
             <button class="lbtn" id="pagePanelAdd">＋ ページ追加</button>
@@ -625,6 +639,30 @@
                 <button class="btn" id="selClear">選択を解除</button>
               </div>
             </div>
+            <div class="sb-transform" id="sbImage" style="display:none">
+              <div class="stat"><span>画像（教材）</span><b id="imgInfo">—</b></div>
+              <p class="sb-hint">この画像はレイヤー上のオブジェクトです。キャンバス上のハンドルで移動・拡大縮小・回転できます。トリミングは元画像を残したまま表示範囲だけを変えるので、いつでも元に戻せます。</p>
+              <div class="ctl">
+                <label>トリミング 左を切り取る <output id="o-cropL">0%</output></label>
+                <input type="range" id="cropL" min="0" max="85" step="1" value="0" />
+              </div>
+              <div class="ctl">
+                <label>トリミング 上を切り取る <output id="o-cropT">0%</output></label>
+                <input type="range" id="cropT" min="0" max="85" step="1" value="0" />
+              </div>
+              <div class="ctl">
+                <label>トリミング 右を切り取る <output id="o-cropR">0%</output></label>
+                <input type="range" id="cropR" min="0" max="85" step="1" value="0" />
+              </div>
+              <div class="ctl">
+                <label>トリミング 下を切り取る <output id="o-cropB">0%</output></label>
+                <input type="range" id="cropB" min="0" max="85" step="1" value="0" />
+              </div>
+              <div class="btnrow">
+                <button class="btn" id="imgCropReset">トリミングをリセット</button>
+                <button class="btn" id="imgToBg">ページ背景に移す</button>
+              </div>
+            </div>
           </div>
         </div>
         <div class="colorstudio" id="colorStudio">
@@ -697,6 +735,16 @@
         </div>
       </div>
 
+      <!-- ================= 教材取り込みダイアログ ================= -->
+      <div class="import-backdrop" id="importBackdrop"></div>
+      <div class="import-dialog" id="importDialog" role="dialog" aria-modal="true" aria-label="教材の取り込み方法">
+        <strong>教材の取り込み方法</strong>
+        <p>画像／PDF（1ページ目）をどう配置しますか？「レイヤーに配置」なら、選択ツールで選んで移動・トリミング・拡大縮小・回転ができ、レイヤーごとに画像を持てます。</p>
+        <button class="btn primary" id="importAsObject">🧩 レイヤーに配置（移動・トリミング・回転可）</button>
+        <button class="btn" id="importAsBg">🖼 ページ背景に敷く（従来どおり・固定）</button>
+        <button class="btn" id="importCancel">キャンセル</button>
+      </div>
+
       <!-- ================= panel（⚙設定モーダル） ================= -->
       <div class="settings-backdrop" id="settingsBackdrop"></div>
       <aside class="panel" id="settingsPanel" role="dialog" aria-modal="true" aria-label="設定">
@@ -745,7 +793,7 @@
             <p class="note" style="margin-top:10px">保存データにはチューニング設定も一緒に記録されます。読み込むと設定も復元されます。</p>
 
             <h3>使い方メモ</h3>
-            <p class="note">ツールボタン：1回押しは機能の切り替えだけです。選択中のボタンをもう一度押すと詳細設定が開き、もう一度押すと閉じます。📄ページ／🗂️レイヤー：左側に選択パネルが開きます（ページはサイズ設定とサムネイル、長押し・右クリックで選択して切り取り・複製・削除）。レーザー：授業で指し示す用で、描画としては残りません。ツールを切り替えると消えます。軌跡の残る時間を最大（∞）にすると、押している間は軌跡が残り続けます。全画面：紙だけを画面いっぱいに表示します（Escで終了。全画面APIが使えない環境では代替表示に切り替わります）。⚙設定：モーダルで開きます（筆圧／手ブレ・予測／パーム・ボタン／プロファイル／ノート・保存を、内容が近いグループにまとめたタブ構成です。ペンボタンの読み変えは「パーム・ボタン」タブです）。背景タップ・✕・Escで閉じます。背景（白紙／ドット／罫線／方眼／5mm方眼）はページごとに選べます。教材を取り込む：画像またはPDF（1ページ目）を背景に敷けます。ペン：種類（ボールペン／万年筆／筆ペン／マーカー／蛍光ペン／鉛筆）とインク不透明度を選べ、スポイトで紙の色を拾い、「色を作る」でベース色から色の組み合わせを生成できます。消しゴム：「通過した部分だけ」と「線ごと全部」の2方式。図形：「塗りつぶし」をオンにすると枠と塗りで色・不透明度を別々に指定できます。テキスト：フォント・サイズ・上付／下付・下線／破線／波線・傍点・横書き／縦書きを選べます。漢文モードでは本文・訓・返り点を分けて入力し、縦書きで配置します。自動図形：ペンで丸・四角・三角・直線っぽく描くと、書き終わりに整形します。ページ：現在のページはツールバーに「n / 総ページ数」で表示され、押すとページ設定パネルが開きます。キャンバス上でホイールを下方向に回すか、2本指スクロールでページの端を超えると次のページへ移動し、最後のページでは同じサイズ・背景のページが自動で追加されます。背景とページサイズは📄ページのパネル内で変更できます。教材の取り込みはツールバーの📥からも直接できます。レイヤーの追加はキャンバス上のフローティングボタンからもできます（ドラッグで好きな位置へ移動でき、タップで追加、ダブルタップでレイヤーパネルが開きます）。キャンバス上のレイヤー表示は極細バーに畳んであり、「▽ 広げる」でのみ一覧が開きます。各ツールの詳細設定は、画面下部にモーダル（シート）として開き、背景タップ・✕・Escで閉じます。</p>
+            <p class="note">ツールボタン：1回押しは機能の切り替えだけです。選択中のボタンをもう一度押すと詳細設定が開き、もう一度押すと閉じます。📄ページ／🗂️レイヤー：左側に選択パネルが開きます（ページはサイズ設定とサムネイル、長押し・右クリックで選択して切り取り・複製・削除）。レーザー：授業で指し示す用で、描画としては残りません。ツールを切り替えると消えます。軌跡の残る時間を最大（∞）にすると、押している間は軌跡が残り続けます。全画面：紙だけを画面いっぱいに表示します（Escで終了。全画面APIが使えない環境では代替表示に切り替わります）。⚙設定：モーダルで開きます（筆圧／手ブレ・予測／パーム・ボタン／プロファイル／ノート・保存を、内容が近いグループにまとめたタブ構成です。ペンボタンの読み変えは「パーム・ボタン」タブです）。背景タップ・✕・Escで閉じます。背景（白紙／ドット／罫線／方眼／5mm方眼）はページごとに選べます。教材を取り込む：画像またはPDF（1ページ目）を、「レイヤーに配置」か「ページ背景に敷く」か選んで取り込めます。レイヤーに配置した画像はレイヤーごとのオブジェクトになり、選択ツールでタップ／範囲選択して選べば、ハンドルで移動・拡大縮小・回転、詳細シートでトリミング（元画像を残す非破壊方式で、いつでもリセット可能）ができます。画像の詳細シートからは「ページ背景に移す」、ページパネルからは「背景を画像オブジェクトに」で、背景とオブジェクトを行き来できます。ペン：種類（ボールペン／万年筆／筆ペン／マーカー／蛍光ペン／鉛筆）とインク不透明度を選べ、スポイトで紙の色を拾い、「色を作る」でベース色から色の組み合わせを生成できます。消しゴム：「通過した部分だけ」と「線ごと全部」の2方式。図形：「塗りつぶし」をオンにすると枠と塗りで色・不透明度を別々に指定できます。テキスト：フォント・サイズ・上付／下付・下線／破線／波線・傍点・横書き／縦書きを選べます。漢文モードでは本文・訓・返り点を分けて入力し、縦書きで配置します。自動図形：ペンで丸・四角・三角・直線っぽく描くと、書き終わりに整形します。ページ：現在のページはツールバーに「n / 総ページ数」で表示され、押すとページ設定パネルが開きます。キャンバス上でホイールを下方向に回すか、2本指スクロールでページの端を超えると次のページへ移動し、最後のページでは同じサイズ・背景のページが自動で追加されます。背景とページサイズは📄ページのパネル内で変更できます。教材の取り込みはツールバーの📥からも直接できます。レイヤーの追加はキャンバス上のフローティングボタンからもできます（ドラッグで好きな位置へ移動でき、タップで追加、ダブルタップでレイヤーパネルが開きます）。キャンバス上のレイヤー表示は極細バーに畳んであり、「▽ 広げる」でのみ一覧が開きます。各ツールの詳細設定は、画面下部にモーダル（シート）として開き、背景タップ・✕・Escで閉じます。</p>
           </section>
 
           <!-- 筆圧 -->
@@ -815,7 +863,7 @@
             <h2>手ブレ補正</h2>
             <p class="lead">ペン先の微振動を平滑化します。速度連動をオンにすると、速く引いた線は補正を弱めて遅延を抑え、ゆっくり書くときだけ強く効きます。</p>
             <div class="ctl">
-              <label>補正の強さ <output id="o-stab">32</output></label>
+              <label>補正の強さ <output id="o-stab">3</output></label>
               <input type="range" data-set="stab" min="0" max="100" step="1" />
               <div class="hint">強いほど線は滑らかになりますが、追従が遅れてコーナーが丸くなります。</div>
             </div>
@@ -847,7 +895,7 @@
             <h2>予測・遅延補償</h2>
             <p class="lead">ペンの動きを先読みして線を伸ばし、「線が遅れて付いてくる」感覚を減らします。タッチ入力のときは常にオフです。</p>
             <div class="ctl">
-              <label>先読み時間 <output id="o-predict">10ms</output></label>
+              <label>先読み時間 <output id="o-predict">1ms</output></label>
               <input type="range" data-set="predict" min="0" max="40" step="1" />
               <div class="hint">60Hz級の安いペンで 12〜20ms、120Hz級のペンでは 0〜8ms が目安です。</div>
             </div>
@@ -993,8 +1041,8 @@
 const DEFAULTS = {
   dead:0.04, gamma:1.15, sat:0.90, taperIn:16, taperOut:22,
   pseudo:"auto", pseudoAmt:0.75, penDirect:false,
-  stab:24, stabSpeed:true,
-  predict:6,
+  stab:3, stabSpeed:true,
+  predict:1,
   touchStab:74, touchDeadband:1.8,
   palmMode:"strict", resumeDelay:300, palmSize:90,
   baseWidth:15, anonWindow:700,
@@ -1033,7 +1081,7 @@ const FONT_MAP = {
 const COLORS = ["#23272f","#2456a6","#c23b2e","#2e7d46","#d9822b","#7a4fa3"];
 
 const PRESETS = {
-  "AP501U（ボタン再解釈・本命）": { dead:0.04, gamma:1.15, sat:0.85, taperIn:14, taperOut:20, pseudo:"auto", pseudoAmt:0.7, stab:20, stabSpeed:true, predict:6, touchStab:74, touchDeadband:1.8, palmMode:"strict", resumeDelay:350, baseWidth:15, buttons:{ "600":"eraserToggle","601":"undo","602":"colorNext","603":"toolToggle","604":"widthNext" } },
+  "AP501U（ボタン再解釈・本命）": { dead:0.04, gamma:1.15, sat:0.85, taperIn:14, taperOut:20, pseudo:"auto", pseudoAmt:0.7, stab:3, stabSpeed:true, predict:1, touchStab:74, touchDeadband:1.8, palmMode:"strict", resumeDelay:350, baseWidth:15, buttons:{ "600":"eraserToggle","601":"undo","602":"colorNext","603":"toolToggle","604":"widthNext" } },
   "汎用ペン（筆圧なし・疑似筆圧）": { dead:0.02, gamma:1.0, sat:1.0, taperIn:20, taperOut:30, pseudo:"on", pseudoAmt:0.85, stab:55, stabSpeed:true, predict:16, touchStab:76, touchDeadband:2.0, palmMode:"strict", resumeDelay:400, baseWidth:16, buttons:{ "600":"eraserToggle","601":"undo","602":"colorNext","603":"toolToggle","604":"widthNext" } },
   "指・静電容量ペン（パーム緩め・疑似筆圧強め）": { dead:0.02, gamma:1.0, sat:1.0, taperIn:24, taperOut:38, pseudo:"on", pseudoAmt:0.95, stab:50, stabSpeed:true, predict:12, touchStab:86, touchDeadband:2.6, palmMode:"normal", resumeDelay:150, palmSize:100, baseWidth:16, buttons:{ "600":"eraserToggle","601":"undo","602":"colorNext","603":"toolToggle","604":"widthNext" } },
   "高性能な専用ペン（補正最小）": { dead:0.02, gamma:1.05, sat:0.97, taperIn:10, taperOut:16, pseudo:"off", pseudoAmt:0.5, stab:10, stabSpeed:true, predict:4, touchStab:68, touchDeadband:1.6, palmMode:"normal", resumeDelay:150, baseWidth:14, buttons:{ "600":"eraserToggle","601":"undo","602":"colorNext","603":"toolToggle","604":"widthNext" } },
@@ -1368,10 +1416,49 @@ function drawTextObj(c, o){
   }
   c.restore();
 }
+/* ---------- 画像オブジェクト（取り込んだ教材をレイヤー上に配置） ----------
+   image: {kind:"image", src, iw, ih（原画px）, x, y, w, h（表示）, rot（度）,
+           cropF:{l,t,r,b}（原画の各辺を切り取る割合 0..0.85・非破壊）} */
+const objImgCache = {};
+function getObjImg(o){
+  let im = objImgCache[o.id];
+  if (!im || im._src !== o.src){
+    im = new Image();
+    im._src = o.src;
+    im.onload = () => {
+      redrawAll();
+      const pp = document.getElementById("pagePanel");
+      if (pp && pp.classList.contains("on") && typeof renderThumbs === "function") renderThumbs();
+    };
+    im.src = o.src;
+    objImgCache[o.id] = im;
+  }
+  return im;
+}
+function imgCropRect(o){
+  const cf = o.cropF || { l: 0, t: 0, r: 0, b: 0 };
+  return {
+    x: o.iw * (cf.l || 0), y: o.ih * (cf.t || 0),
+    w: Math.max(1, o.iw * (1 - (cf.l || 0) - (cf.r || 0))),
+    h: Math.max(1, o.ih * (1 - (cf.t || 0) - (cf.b || 0)))
+  };
+}
+function drawImageObj(c, o){
+  const im = getObjImg(o);
+  if (!im || !im.complete || !im.naturalWidth) return;
+  const cr = imgCropRect(o);
+  c.save();
+  const cx = o.x + o.w / 2, cy = o.y + o.h / 2;
+  c.translate(cx, cy);
+  if (o.rot) c.rotate(o.rot * Math.PI / 180);
+  c.drawImage(im, cr.x, cr.y, cr.w, cr.h, -o.w / 2, -o.h / 2, o.w, o.h);
+  c.restore();
+}
 function drawObject(c, o, final){
   if (o.kind === "stroke") drawStrokeObj(c, o, final);
   else if (o.kind === "shape") drawShapeObj(c, o, false);
   else if (o.kind === "text") drawTextObj(c, o);
+  else if (o.kind === "image") drawImageObj(c, o);
 }
 function redrawAll(targetCtx){
   const c = targetCtx || ctx;
@@ -1411,6 +1498,14 @@ function objBBox(o){
   }
   if (o.kind === "shape"){
     return { x: Math.min(o.x1, o.x2) - 3, y: Math.min(o.y1, o.y2) - 3, w: Math.abs(o.x2 - o.x1) + 6, h: Math.abs(o.y2 - o.y1) + 6 };
+  }
+  if (o.kind === "image"){
+    const rot = (o.rot || 0) * Math.PI / 180;
+    if (!rot) return { x: o.x - 2, y: o.y - 2, w: o.w + 4, h: o.h + 4 };
+    const cs = Math.abs(Math.cos(rot)), sn = Math.abs(Math.sin(rot));
+    const w2 = o.w * cs + o.h * sn, h2 = o.w * sn + o.h * cs;
+    const cx = o.x + o.w / 2, cy = o.y + o.h / 2;
+    return { x: cx - w2 / 2 - 2, y: cy - h2 / 2 - 2, w: w2 + 4, h: h2 + 4 };
   }
   /* text */
   const tsize = o.size || 22;
@@ -1905,6 +2000,7 @@ function selectionBBox(){
   return bboxUnion(boxes);
 }
 function updateSelBox(){
+  updateImagePanel();
   const info = document.getElementById("selInfo");
   if (!selection.length){ selBox.classList.remove("on"); info.textContent = "なし"; updateStyleBar(); return; }
   const bb = selectionBBox();
@@ -1948,6 +2044,13 @@ function applyTransform(){
     } else if (src.kind === "shape"){
       const a = transformPoint(src.x1, src.y1), b = transformPoint(src.x2, src.y2);
       o.x1 = a.x; o.y1 = a.y; o.x2 = b.x; o.y2 = b.y;
+    } else if (src.kind === "image"){
+      /* 中心を変形し、幅・高さは伸縮率、回転は加算（斜め潰しは画像には適用しない） */
+      const nc = transformPoint(src.x + src.w / 2, src.y + src.h / 2);
+      o.w = Math.max(10, src.w * Math.abs(tfParams.sx));
+      o.h = Math.max(10, src.h * Math.abs(tfParams.sy));
+      o.rot = (src.rot || 0) + tfParams.rot;
+      o.x = nc.x - o.w / 2; o.y = nc.y - o.h / 2;
     } else if (src.kind === "text"){
       const a = transformPoint(src.x, src.y);
       o.x = a.x; o.y = a.y;
@@ -2000,6 +2103,7 @@ document.getElementById("selDup").addEventListener("click", () => {
     copy.id = newObjId();
     if (copy.kind === "stroke") copy.pts = copy.pts.map(p => ({ x: p.x + 14, y: p.y + 14, p: p.p, d: p.d, t: p.t }));
     else if (copy.kind === "shape"){ copy.x1 += 14; copy.y1 += 14; copy.x2 += 14; copy.y2 += 14; }
+    else if (copy.kind === "image"){ copy.x += 14; copy.y += 14; }
     else if (copy.kind === "text"){ copy.x += 14; copy.y += 14; }
     f.layer.objects.push(copy);
     newIds.push(copy.id);
@@ -2046,6 +2150,7 @@ selBox.addEventListener("pointermove", (e) => {
       const mx = p.x - (hdlDrag.prevX !== undefined ? hdlDrag.prevX : hdlDrag.x0), my = p.y - (hdlDrag.prevY !== undefined ? hdlDrag.prevY : hdlDrag.y0);
       if (src.kind === "stroke") src.pts.forEach(pt => { pt.x += mx; pt.y += my; });
       else if (src.kind === "shape"){ src.x1 += mx; src.y1 += my; src.x2 += mx; src.y2 += my; }
+      else if (src.kind === "image"){ src.x += mx; src.y += my; }
       else if (src.kind === "text"){ src.x += mx; src.y += my; }
     }
     hdlDrag.prevX = p.x; hdlDrag.prevY = p.y;
@@ -2416,7 +2521,22 @@ function endStroke(e){
       selSnapshot = null; tfParams = { sx: 1, sy: 1, rot: 0, skew: 0 };
       syncTfSliders(); updateSelBox();
     } else {
-      clearSelection(); redrawAll();
+      /* タップ（ドラッグなし）：その場所の最前面オブジェクトを選ぶ。
+         画像などの配置物を掴んで移動・変形するための入口 */
+      let hitId = null;
+      for (let li = layers.length - 1; li >= 0 && !hitId; li--){
+        const l = layers[li];
+        if (!l.visible) continue;
+        for (let i = l.objects.length - 1; i >= 0; i--){
+          const bb = objBBox(l.objects[i]);
+          if (p.x >= bb.x - 4 && p.x <= bb.x + bb.w + 4 && p.y >= bb.y - 4 && p.y <= bb.y + bb.h + 4){ hitId = l.objects[i].id; break; }
+        }
+      }
+      if (hitId){
+        selection = [hitId]; selSnapshot = null; tfParams = { sx: 1, sy: 1, rot: 0, skew: 0 };
+        syncTfSliders(); updateSelBox();
+      } else clearSelection();
+      redrawAll();
     }
     return;
   }
@@ -2637,6 +2757,8 @@ function renderPageUI(){
   if (pd) pd.disabled = pages.length <= 1;
   document.getElementById("bgSelect").value = curPage().bg || "dots";
   document.getElementById("bgClear").disabled = !curPage().bgImage;
+  const bto = document.getElementById("bgToObj");
+  if (bto) bto.disabled = !curPage().bgImage;
   if (typeof applyPageSize === "function") applyPageSize();
   if (document.getElementById("pagePanel") && document.getElementById("pagePanel").classList.contains("on")) renderThumbs();
 }
@@ -2825,19 +2947,62 @@ document.getElementById("bgClear").addEventListener("click", () => {
   curPage().bgImage = null;
   renderPageUI(); redrawAll();
 });
+/* 背景に敷いた教材を、選択中のレイヤー上の画像オブジェクトに移す */
+document.getElementById("bgToObj").addEventListener("click", () => {
+  const pg = curPage();
+  if (!pg || !pg.bgImage) return;
+  const im = getBgImg(pg);
+  const finish = (iw, ih) => {
+    const src = pg.bgImage.src;
+    pg.bgImage = null;
+    delete bgImgCache[pg.id];
+    addImageObject({ src, iw, ih });
+    renderPageUI();
+  };
+  if (im && im.complete && im.naturalWidth) finish(im.naturalWidth, im.naturalHeight);
+  else if (im){
+    im.addEventListener("load", () => finish(im.naturalWidth, im.naturalHeight), { once: true });
+  }
+});
+/* ---------- 教材取り込み：配置方法（レイヤー配置／背景）を選んでからファイルを開く ---------- */
 const bgFile = document.getElementById("bgFile");
-document.getElementById("bgImport").addEventListener("click", () => bgFile.click());
+let importMode = "object";   // "object" = レイヤー上の画像オブジェクト | "bg" = ページ背景
+function openImportDialog(){
+  document.getElementById("importDialog").classList.add("on");
+  document.getElementById("importBackdrop").classList.add("on");
+}
+function closeImportDialog(){
+  document.getElementById("importDialog").classList.remove("on");
+  document.getElementById("importBackdrop").classList.remove("on");
+}
+function chooseImport(mode){
+  importMode = mode;
+  closeImportDialog();
+  bgFile.click();
+}
+document.getElementById("importAsObject").addEventListener("click", () => chooseImport("object"));
+document.getElementById("importAsBg").addEventListener("click", () => chooseImport("bg"));
+document.getElementById("importCancel").addEventListener("click", closeImportDialog);
+document.getElementById("importBackdrop").addEventListener("click", closeImportDialog);
+window.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && document.getElementById("importDialog").classList.contains("on")) closeImportDialog();
+});
+document.getElementById("bgImport").addEventListener("click", () => openImportDialog());
 bgFile.addEventListener("change", async () => {
   const f = bgFile.files[0];
   bgFile.value = "";
   if (!f) return;
   try {
-    if (f.type === "application/pdf" || /\.pdf$/i.test(f.name)) await importPdfBg(f);
-    else await importImageBg(f);
+    const data = await fileToImageData(f);
+    if (!data) return;
+    if (importMode === "bg") curPage().bgImage = { src: data.src };
+    else addImageObject(data);
   } catch (err) { /* 取り込みに失敗した場合は何もしない */ }
   renderPageUI(); redrawAll();
 });
-function importImageBg(f){
+/* 画像／PDF（1ページ目）を {src, iw, ih} に変換する（長辺1600pxまでに縮小） */
+function fileToImageData(f){
+  if (f.type === "application/pdf" || /\.pdf$/i.test(f.name)) return pdfToImageData(f);
   return new Promise((res, rej) => {
     const rd = new FileReader();
     rd.onload = () => {
@@ -2848,8 +3013,7 @@ function importImageBg(f){
         cv.width = Math.max(1, Math.round(im.naturalWidth * sc));
         cv.height = Math.max(1, Math.round(im.naturalHeight * sc));
         cv.getContext("2d").drawImage(im, 0, 0, cv.width, cv.height);
-        curPage().bgImage = { src: cv.toDataURL("image/jpeg", 0.87) };
-        res();
+        res({ src: cv.toDataURL("image/jpeg", 0.87), iw: cv.width, ih: cv.height });
       };
       im.onerror = rej;
       im.src = rd.result;
@@ -2858,7 +3022,7 @@ function importImageBg(f){
     rd.readAsDataURL(f);
   });
 }
-async function importPdfBg(f){
+async function pdfToImageData(f){
   if (!window.pdfjsLib){
     await new Promise((res, rej) => {
       const s = document.createElement("script");
@@ -2878,7 +3042,23 @@ async function importPdfBg(f){
   const cx = cv.getContext("2d");
   cx.fillStyle = "#ffffff"; cx.fillRect(0, 0, cv.width, cv.height);
   await page.render({ canvasContext: cx, viewport: vp }).promise;
-  curPage().bgImage = { src: cv.toDataURL("image/jpeg", 0.87) };
+  return { src: cv.toDataURL("image/jpeg", 0.87), iw: cv.width, ih: cv.height };
+}
+/* 画像オブジェクトを選択中レイヤーの中央に配置し、そのまま選択状態にする */
+function addImageObject(data){
+  const s = canvasSize();
+  const sc = Math.min(1, (s.w * 0.92) / Math.max(1, data.iw), (s.h * 0.92) / Math.max(1, data.ih));
+  const w = Math.max(20, data.iw * sc), h = Math.max(20, data.ih * sc);
+  const o = { id: newObjId(), kind: "image", src: data.src, iw: data.iw, ih: data.ih,
+              x: (s.w - w) / 2, y: (s.h - h) / 2, w, h, rot: 0, cropF: { l: 0, t: 0, r: 0, b: 0 } };
+  activeLayer().objects.push(o);
+  pushHistory(); renderLayerUI();
+  setTool("select");
+  selection = [o.id]; selSnapshot = null; tfParams = { sx: 1, sy: 1, rot: 0, skew: 0 };
+  syncTfSliders();
+  drawerFor = "select";   // トリミング等の詳細シートも開いておく
+  updateSelBox(); redrawAll();
+  showPageToast("画像を「" + activeLayer().name + "」に配置しました（ハンドルで移動・変形、シートでトリミング）");
 }
 
 /* ============================================================
@@ -2969,6 +3149,11 @@ document.getElementById("exportSvg").addEventListener("click", () => {
         else if (o.shape === "circle") out += '<ellipse cx="' + (x + w/2).toFixed(1) + '" cy="' + (y + h/2).toFixed(1) + '" rx="' + (w/2).toFixed(1) + '" ry="' + (h/2).toFixed(1) + '" ' + fillAttr + ' stroke="' + o.color + '" stroke-width="' + lw + '"' + sOp + '/>\n';
         else if (o.shape === "triangle") out += '<polygon points="' + (x + w/2).toFixed(1) + "," + y.toFixed(1) + " " + (x + w).toFixed(1) + "," + (y + h).toFixed(1) + " " + x.toFixed(1) + "," + (y + h).toFixed(1) + '" ' + fillAttr + ' stroke="' + o.color + '" stroke-width="' + lw + '"' + sOp + '/>\n';
         else out += '<line x1="' + o.x1.toFixed(1) + '" y1="' + o.y1.toFixed(1) + '" x2="' + o.x2.toFixed(1) + '" y2="' + o.y2.toFixed(1) + '" stroke="' + o.color + '" stroke-width="' + lw + '" stroke-linecap="round"' + sOp + '/>\n';
+      } else if (o.kind === "image"){
+        /* トリミングは入れ子 svg の viewBox で再現し、回転は transform で付ける */
+        const cr = imgCropRect(o);
+        const rotAttr = o.rot ? ' transform="rotate(' + (+o.rot).toFixed(1) + " " + (o.x + o.w / 2).toFixed(1) + " " + (o.y + o.h / 2).toFixed(1) + ')"' : "";
+        out += '<svg x="' + o.x.toFixed(1) + '" y="' + o.y.toFixed(1) + '" width="' + o.w.toFixed(1) + '" height="' + o.h.toFixed(1) + '" viewBox="' + cr.x.toFixed(1) + " " + cr.y.toFixed(1) + " " + cr.w.toFixed(1) + " " + cr.h.toFixed(1) + '"' + rotAttr + '><image href="' + o.src + '" x="0" y="0" width="' + o.iw + '" height="' + o.ih + '"/></svg>\n';
       } else if (o.kind === "text"){
         const fam = (FONT_MAP[o.font || "gothic"] || "sans-serif").replace(/'/g, "");
         const vm = (o.vertical || o.kanbun) ? ' style="writing-mode:vertical-rl"' : "";
@@ -3140,7 +3325,7 @@ document.getElementById("pagePanelClose").addEventListener("click", ()=>setSideP
 document.getElementById("pagePanelAdd").addEventListener("click", ()=>{ addPage(); renderThumbs(); });
 document.getElementById("pagePanelDel").addEventListener("click", ()=>{ deleteCurrentPage(); renderThumbs(); });
 document.getElementById("pageIndicator").addEventListener("click", ()=>setSidePanel("pages"));
-document.getElementById("bgImportTop").addEventListener("click", ()=>document.getElementById("bgFile").click());
+document.getElementById("bgImportTop").addEventListener("click", ()=>openImportDialog());
 document.getElementById("sideLayerAdd").addEventListener("click", ()=>document.getElementById("layerAdd").click());
 document.getElementById("sideLayerDel").addEventListener("click", ()=>document.getElementById("layerDel").click());
 window.addEventListener("keydown", (e)=>{
@@ -3474,6 +3659,71 @@ document.getElementById("selWidth").addEventListener("input", (e) => {
   applySelStyle(o => { if (o.kind === "stroke" || o.kind === "shape") o.baseWidth = v; }, false);
 });
 document.getElementById("selWidth").addEventListener("change", () => { if (selection.length) pushHistory(); });
+
+/* ============================================================
+   画像オブジェクトのパネル（トリミング＝非破壊／背景への移行）
+============================================================ */
+function selectedImage(){
+  if (selection.length !== 1) return null;
+  const f = findObj(selection[0]);
+  return (f && f.obj.kind === "image") ? f.obj : null;
+}
+function updateImagePanel(){
+  const box = document.getElementById("sbImage");
+  if (!box) return;
+  const o = selectedImage();
+  box.style.display = o ? "" : "none";
+  if (!o) return;
+  document.getElementById("imgInfo").textContent = "原画 " + o.iw + "×" + o.ih + "px ・ 回転 " + Math.round(o.rot || 0) + "°";
+  const cf = o.cropF || { l: 0, t: 0, r: 0, b: 0 };
+  [["cropL", "l"], ["cropT", "t"], ["cropR", "r"], ["cropB", "b"]].forEach(([id, k]) => {
+    const el = document.getElementById(id);
+    if (!el || document.activeElement === el) return;
+    const v = Math.round((cf[k] || 0) * 100);
+    el.value = v;
+    document.getElementById("o-" + id).textContent = v + "%";
+  });
+}
+function cropWire(id, key){
+  const el = document.getElementById(id);
+  el.addEventListener("input", () => {
+    const o = selectedImage();
+    if (!o) return;
+    if (!o.cropF) o.cropF = { l: 0, t: 0, r: 0, b: 0 };
+    o.cropF[key] = +el.value / 100;
+    document.getElementById("o-" + id).textContent = el.value + "%";
+    /* 切り取り後の原画アス比に表示を合わせる（幅と中心は維持） */
+    const cr = imgCropRect(o);
+    if (cr.w > 4 && cr.h > 4){
+      const cx = o.x + o.w / 2, cy = o.y + o.h / 2;
+      o.h = Math.max(10, o.w * cr.h / cr.w);
+      o.x = cx - o.w / 2; o.y = cy - o.h / 2;
+    }
+    selSnapshot = null;
+    redrawAll();
+  });
+  el.addEventListener("change", () => { if (selectedImage()) pushHistory(); });
+}
+cropWire("cropL", "l"); cropWire("cropT", "t"); cropWire("cropR", "r"); cropWire("cropB", "b");
+document.getElementById("imgCropReset").addEventListener("click", () => {
+  const o = selectedImage();
+  if (!o) return;
+  const cx = o.x + o.w / 2, cy = o.y + o.h / 2;
+  o.cropF = { l: 0, t: 0, r: 0, b: 0 };
+  o.h = Math.max(10, o.w * o.ih / Math.max(1, o.iw));
+  o.x = cx - o.w / 2; o.y = cy - o.h / 2;
+  selSnapshot = null;
+  pushHistory(); updateImagePanel(); redrawAll();
+});
+document.getElementById("imgToBg").addEventListener("click", () => {
+  const o = selectedImage();
+  if (!o) return;
+  curPage().bgImage = { src: o.src };
+  for (const l of layers) l.objects = l.objects.filter(x => x.id !== o.id);
+  clearSelection();
+  pushHistory(); renderLayerUI(); renderPageUI(); redrawAll();
+  showPageToast("画像をページ背景に移しました（固定表示になります）");
+});
 
 /* ============================================================
    パネル：タブとスライダー

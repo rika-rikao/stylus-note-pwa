@@ -6,6 +6,7 @@
 2. このフォルダの中身をすべてリポジトリ直下にアップロード
    - `index.html` / `manifest.webmanifest` / `sw.js`
    - `icon-192.png` / `icon-512.png` / `icon-maskable-512.png`
+   - `icon.svg`（ベクター形式。拡大しても粗くならないマスター用）
 3. リポジトリの **Settings → Pages** で、Source を「Deploy from a branch」、
    Branch を `main` / `(root)` にして Save
 4. 数分後に `https://rika-rikao.github.io/<リポジトリ名>/` で公開される
@@ -19,7 +20,7 @@
 ## 更新方法
 
 新しい版に差し替えるときは、`index.html` を差し替えて **sw.js の
-`CACHE` のバージョンを上げる**（例: `stylus-note-v1` → `stylus-note-v2`）。
+`CACHE` のバージョンを上げる**（例: `stylus-note-v2` → `stylus-note-v3`）。
 これを忘れると、インストール済みの端末に古い版が残り続けます。
 
 ## 備考
